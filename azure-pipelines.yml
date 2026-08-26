@@ -1,31 +1,35 @@
-# 1. Trigger: Run this pipeline every time code updates on the 'main' branch
 trigger:
 - main
 
-# 2. Virtual Machine: Use a Microsoft-hosted Ubuntu Linux runner
 pool:
-  vmImage: ubuntu-latest
+  vmImage: 'ubuntu-latest'
 
-# 3. Stages: Split the work into logical phases
 stages:
-
-- stage: BuildAndTest   # Stage 1: The "CI" part
-  displayName: 'Build and Test Application'
+- stage: DeployWebpage
+  displayName: 'Deploy Custom Web Page'
   jobs:
-  - job: Compile
+  - job: PushToVM
     steps:
-    - script: echo "Installing dependencies and compiling code..."
-      displayName: 'Run Build Script'
-      
-    - script: echo "Running unit tests..."
-      displayName: 'Run Tests'
+    # 1. Install Nginx and prepare web directory permissions over SSH
+    - task: SSH@0
+      displayName: 'Install Nginx Web Server'
+      inputs:
+        sshEndpoint: 'myserviceconnectionforvm' # Name of the connection you created in Step 2
+        runOptions: 'inline'
+        inline: |
+          sudo apt-get update -y
+          sudo apt-get install nginx -y
+          sudo systemctl start nginx
+          sudo systemctl enable nginx
+          # Grant the login user write access to the web folder
+          sudo chown -R $USER:$USER /var/www/html
 
-- stage: DeployToProd   # Stage 2: The "CD" part
-  displayName: 'Deploy to Production'
-  dependsOn: BuildAndTest  # Only run if the Build stage passes
-  condition: succeeded()
-  jobs:
-  - job: Deploy
-    steps:
-    - script: echo "Deploying application to the cloud server..."
-      displayName: 'Execute Deployment'
+    # 2. Safely copy your custom website files directly onto the VM
+    - task: CopyFilesOverSSH@0
+      displayName: 'Copy HTML Files to Web Directory'
+      inputs:
+        sshEndpoint: 'myserviceconnectionforvm'
+        sourceFolder: '$(Build.SourcesDirectory)'
+        contents: '**/*.html' # Grabs your custom webpage files (e.g., index.html)
+        targetFolder: '/var/www/html'
+        cleanTargetFolder: false 
