@@ -10,4 +10,18 @@ steps:
     PathtoPublish: '$(Build.SourcesDirectory)'
     ArtifactName: 'drop'
     publishLocation: 'Container'
+# Step A: Copy your built files/packages to the staging directory
+- task: CopyFiles@2
+  displayName: 'Stage files for upload'
+  inputs:
+    Contents: '**' # Or specify files like 'bin/**/*.zip' or 'build/**'
+    TargetFolder: '$(Build.ArtifactStagingDirectory)'
+
+# Step B: Upload the staged files so they appear on the completion screen
+- task: PublishBuildArtifacts@1
+  displayName: 'Publish Artifact: drop'
+  inputs:
+    PathtoPublish: '$(Build.ArtifactStagingDirectory)'
+    ArtifactName: 'drop'
+    publishLocation: 'Container'
 
