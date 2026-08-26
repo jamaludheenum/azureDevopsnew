@@ -1,27 +1,31 @@
+# 1. Trigger: Run this pipeline every time code updates on the 'main' branch
 trigger:
 - main
 
+# 2. Virtual Machine: Use a Microsoft-hosted Ubuntu Linux runner
 pool:
   vmImage: ubuntu-latest
 
-steps:
-- task: PublishBuildArtifacts@1
-  inputs:
-    PathtoPublish: '$(Build.SourcesDirectory)'
-    ArtifactName: 'drop'
-    publishLocation: 'Container'
-# Step A: Copy your built files/packages to the staging directory
-- task: CopyFiles@2
-  displayName: 'Stage files for upload'
-  inputs:
-    Contents: '**' # Or specify files like 'bin/**/*.zip' or 'build/**'
-    TargetFolder: '$(Build.ArtifactStagingDirectory)'
+# 3. Stages: Split the work into logical phases
+stages:
 
-# Step B: Upload the staged files so they appear on the completion screen
-- task: PublishBuildArtifacts@1
-  displayName: 'Publish Artifact: drop'
-  inputs:
-    PathtoPublish: '$(Build.ArtifactStagingDirectory)'
-    ArtifactName: 'drop'
-    publishLocation: 'Container'
+- stage: BuildAndTest   # Stage 1: The "CI" part
+  displayName: 'Build and Test Application'
+  jobs:
+  - job: Compile
+    steps:
+    - script: echo "Installing dependencies and compiling code..."
+      displayName: 'Run Build Script'
+      
+    - script: echo "Running unit tests..."
+      displayName: 'Run Tests'
 
+- stage: DeployToProd   # Stage 2: The "CD" part
+  displayName: 'Deploy to Production'
+  dependsOn: BuildAndTest  # Only run if the Build stage passes
+  condition: succeeded()
+  jobs:
+  - job: Deploy
+    steps:
+    - script: echo "Deploying application to the cloud server..."
+      displayName: 'Execute Deployment'
