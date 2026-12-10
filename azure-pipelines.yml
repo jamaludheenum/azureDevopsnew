@@ -1,35 +1,42 @@
 trigger:
-- main
+  - main
 
 pool:
   vmImage: 'ubuntu-latest'
 
 stages:
-- stage: DeployWebpage
-  displayName: 'Deploy Custom Web Page'
-  jobs:
-  - job: PushToVM
-    steps:
-    # 1. Install Nginx and prepare web directory permissions over SSH
-    - task: SSH@0
-      displayName: 'Install Nginx Web Server'
-      inputs:
-        sshEndpoint: 'myserviceconnectionforvm' # Name of the connection you created in Step 2
-        runOptions: 'inline'
-        inline: |
-          sudo apt-get update -y
-          sudo apt-get install nginx -y
-          sudo systemctl start nginx
-          sudo systemctl enable nginx
-          # Grant the login user write access to the web folder
-          sudo chown -R $USER:$USER /var/www/html
+  - stage: DeployWebpage
+    displayName: 'Deploy Custom Web Page'
+    jobs:
+      - job: PushToVM
+        steps:
+          # 1. Check if Nginx is installed; install only if missing, then ensure service & folder are ready
+          - task: SSH@0
+            displayName: 'Ensure Nginx Is Installed and Running'
+            inputs:
+              sshEndpoint: 'myserviceconnectionforvm'
+              runOptions: 'inline'
+              inline: |
+                set -e
 
-    # 2. Safely copy your custom website files directly onto the VM
-    - task: CopyFilesOverSSH@0
-      displayName: 'Copy HTML Files to Web Directory'
-      inputs:
-        sshEndpoint: 'myserviceconnectionforvm'
-        sourceFolder: '$(Build.SourcesDirectory)'
-        contents: '**/*.html' # Grabs your custom webpage files (e.g., index.html)
-        targetFolder: '/var/www/html'
-        cleanTargetFolder: false 
+                if command -v nginx >/dev/null 2>&1; then
+                  echo "Nginx is already installed. Skipping installation."
+                else
+                  echo "Nginx not found. Installing Nginx..."
+                  sudo apt-get update -y
+                  sudo DEBIAN_FRONTEND=noninteractive apt-get install -y nginx
+                fi
+
+                sudo systemctl start nginx
+                sudo systemctl enable nginx 2>/dev/null || true
+                sudo chown -R $USER:$USER /var/www/html
+
+          # 2. Copy custom website files onto the VM
+          - task: CopyFilesOverSSH@0
+            displayName: 'Copy HTML Files to Web Directory'
+            inputs:
+              sshEndpoint: 'myserviceconnectionforvm'
+              sourceFolder: '$(Build.SourcesDirectory)'
+              contents: '**/*.html'
+              targetFolder: '/var/www/html'
+              cleanTargetFolder: false
